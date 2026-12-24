@@ -1,12 +1,15 @@
 import traceback
 from contextvars import copy_context
 from pathlib import Path
+from subprocess import CalledProcessError
 from unittest.mock import AsyncMock, Mock
 
 import pytest
+from pydantic import TypeAdapter, ValidationError
 
 from crawlee._service_locator import ServiceLocator, active_service_locator
 from crawlee._types import PageSnapshot
+from crawlee.errors import SessionError
 from crawlee.statistics import Statistics
 from crawlee.statistics._error_snapshotter import ErrorSnapshotter
 from crawlee.statistics._error_tracker import ErrorTracker
@@ -143,7 +146,57 @@ async def test_show_full_message(*, show_full_message: bool, expected_message: s
     assert error_tracker.get_most_common_errors()[0][0] == expected_message
 
 
-async def test_error_tracker_with_errors_chain() -> None:
+@pytest.mark.parametrize(
+    ('error', 'expected_message'),
+    [
+        pytest.param(
+            FileNotFoundError(2, 'No such file or directory', 'data.json'),
+            "[Errno 2] No such file or directory: 'data.json'",
+            id='os-error',
+        ),
+        pytest.param(
+            UnicodeDecodeError('utf-8', b'\xff', 0, 1, 'invalid start byte'),
+            "'utf-8' codec can't decode byte 0xff in position 0: invalid start byte",
+            id='unicode-error',
+        ),
+        pytest.param(
+            CalledProcessError(1, 'convert page.png'),
+            "Command 'convert page.png' returned non-zero exit status 1.",
+            id='own-message',
+        ),
+        pytest.param(RuntimeError(500, 'Server error\n<html>'), '500 Server error', id='code-before-text'),
+        pytest.param(RuntimeError('Some error', 5), 'Some error', id='text-before-code'),
+        pytest.param(RuntimeError(''), 'RuntimeError', id='empty-text'),
+    ],
+)
+async def test_error_message_shown(error: Exception, expected_message: str) -> None:
+    """The error group shows the message of the exception, wherever the exception keeps it."""
+    error_tracker = ErrorTracker(show_error_name=False, show_file_and_line_number=False)
+
+    await error_tracker.add(error)
+
+    assert error_tracker.get_most_common_errors()[0][0] == expected_message
+
+
+async def test_validation_error_message_shown() -> None:
+    """The error group shows the message of a Pydantic validation error, which has no arguments."""
+    error_tracker = ErrorTracker(show_error_name=False, show_file_and_line_number=False)
+
+    with pytest.raises(ValidationError) as exc_info:
+        TypeAdapter(int).validate_python('sold out')
+    await error_tracker.add(exc_info.value)
+
+    assert error_tracker.get_most_common_errors()[0][0] == '1 validation error for int'
+
+
+@pytest.mark.parametrize(
+    'error_type',
+    [
+        pytest.param(ValueError, id='built-in-error'),
+        pytest.param(SessionError, id='session-error'),
+    ],
+)
+async def test_error_tracker_with_errors_chain(error_type: type[Exception]) -> None:
     """Test error tracker with errors chain."""
     error_tracker = ErrorTracker(show_error_name=False, show_file_and_line_number=False, show_full_message=True)
 
@@ -151,7 +204,7 @@ async def test_error_tracker_with_errors_chain() -> None:
         raise ZeroDivisionError('Zero division error')  # Errors raised on the same line
     except Exception as e:
         try:
-            raise ValueError from e
+            raise error_type from e
         except Exception as e:
             await error_tracker.add(e)
 

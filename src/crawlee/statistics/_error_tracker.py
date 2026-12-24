@@ -117,8 +117,16 @@ class ErrorTracker:
 
     def _get_error_message(self, error: Exception) -> str:
         if self.show_error_message:
-            error_content = error.args[0] if error.args else error.__context__
-            error_content = str(error_content) if error_content else error.__class__.__name__
+            if not error.args:
+                error_source = error.__context__ or error
+            elif isinstance(error.args[0], str) and not isinstance(error, UnicodeError):
+                error_source = error.args[0]
+            elif type(error).__str__ is BaseException.__str__:
+                # An error code before the text. `str(error)` would escape the line breaks of the text.
+                error_source = ' '.join(str(arg) for arg in error.args)
+            else:
+                error_source = error
+            error_content = str(error_source) or error.__class__.__name__
             if self.show_full_message:
                 return error_content
             return error_content.split('\n')[0]
