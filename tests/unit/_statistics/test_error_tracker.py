@@ -148,10 +148,26 @@ async def test_show_full_message(*, show_full_message: bool, expected_message: s
             id='os-error',
         ),
         pytest.param(OSError('Proxy closed'), 'Proxy closed', id='os-error-with-text-only'),
+        pytest.param(OSError(5, ''), '5', id='os-error-with-empty-text'),
+        pytest.param(
+            ConnectionError(ValueError('Bad reply'), 'https://example.com'),
+            'Bad reply',
+            id='os-error-with-exception-first',
+        ),
         pytest.param(
             UnicodeDecodeError('utf-8', b'\xff', 0, 1, 'invalid start byte'),
             "'utf-8' codec can't decode byte 0xff in position 0: invalid start byte",
             id='unicode-error',
+        ),
+        pytest.param(
+            UnicodeEncodeError('ascii', '\xe9', 0, 1, 'ordinal not in range(128)'),
+            "'ascii' codec can't encode character '\\xe9' in position 0: ordinal not in range(128)",
+            id='unicode-encode-error',
+        ),
+        pytest.param(
+            UnicodeTranslateError('\xe9', 0, 1, 'character maps to <undefined>'),
+            "can't translate character '\\xe9' in position 0: character maps to <undefined>",
+            id='unicode-translate-error',
         ),
     ],
 )
@@ -183,6 +199,23 @@ async def test_os_errors_of_different_files_share_group() -> None:
         await error_tracker.add(FileNotFoundError(2, 'No such file or directory', file_name))
 
     assert error_tracker.get_most_common_errors() == [('No such file or directory', 2)]
+
+
+@pytest.mark.parametrize(
+    'error_type',
+    [
+        pytest.param(ConnectionError, id='os-error'),
+        pytest.param(UnicodeError, id='unicode-error'),
+    ],
+)
+async def test_errors_with_text_before_url_share_group(error_type: type[Exception]) -> None:
+    """The same text raised with different URLs after it is one group, which shows the text."""
+    error_tracker = ErrorTracker(show_error_name=False, show_file_and_line_number=False)
+
+    for number in range(20):
+        await error_tracker.add(error_type('Upstream API is down', f'https://example.com/{number}'))
+
+    assert error_tracker.get_most_common_errors() == [('Upstream API is down', 20)]
 
 
 async def test_error_tracker_with_errors_chain() -> None:
