@@ -117,7 +117,7 @@ class ErrorTracker:
 
     def _get_error_message(self, error: Exception) -> str:
         if self.show_error_message:
-            if isinstance(error, OSError) and error.strerror and isinstance(error.errno, int):
+            if isinstance(error, OSError) and error.strerror and isinstance(error.errno, int) and ' ' in str(error.strerror):
                 # Without the file name, so that errors of different files stay in one group. `strerror` is the second
                 # argument whatever it holds, so it is the message only when an error number comes first.
                 error_content = error.strerror
