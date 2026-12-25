@@ -2,7 +2,7 @@
 name: pc-cases
 on:
   push:
-    branches: ["pc/respuestas-35-ET1-cases1"]
+    branches: ["pc/respuestas-35-ET1-cases2"]
 permissions:
   contents: read
 jobs:
@@ -13,7 +13,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        leg: [{"name": "master", "sha": "ad088b73263efcb80a69fba5aa98dc23c4c9ede1"}, {"name": "live", "sha": "57b553d54ba1aae7624140a2a32b3c732a5474dc"}]
+        leg: [{"name": "master", "sha": "ad088b73263efcb80a69fba5aa98dc23c4c9ede1"}, {"name": "live", "sha": "57b553d54ba1aae7624140a2a32b3c732a5474dc"}, {"name": "green", "sha": "67235ca2a0c48796d428bd85c9951d1dba37b08e"}, {"name": "none", "sha": "257d7264917ec2660ed8b5807005ac6ce4c50cfc"}, {"name": "space", "sha": "240b9031c8b6ab188c8ae3cf3b50860178bdcf0d"}, {"name": "code", "sha": "edb24c7658574519d4c7f42971acc89cdf621715"}]
     steps:
       - uses: actions/checkout@v7
         with: {path: kit, persist-credentials: false}

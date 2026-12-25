@@ -153,6 +153,11 @@ class KeywordOnly(Exception):
         return f'No answer from {self.url}'
 
 
+class KeywordShort(KeywordOnly):
+    def __str__(self):
+        return f'Failed: {self.url}'
+
+
 class DecodeWithFile(UnicodeDecodeError):
     def __init__(self, file, *args):
         super().__init__(*args)
@@ -177,6 +182,12 @@ async def number_empty(n): raise OSError(5, '')
 async def none_text(n): raise OSError(None, 'No route to the API')
 async def none_url(n): raise OSError(None, url(n))
 async def bool_url(n): raise OSError(True, url(n))
+async def number_text_url(n): raise OSError(404, f'Not Found: {url(n)}')
+async def number_long_text_url(n): raise OSError(404, f'The item page was not found: {url(n)}')
+async def number_text(n): raise OSError(503, 'Upstream API is down')
+async def unicode_word_url(n): raise UnicodeError('Unreadable', url(n))
+async def keyword_short(n): raise KeywordShort(url=url(n))
+async def unicode_url_full(n): raise UnicodeError('Page is not text', url(n))
 # One argument, none
 async def os_number_only(n): raise OSError(5)
 async def os_bare(n): raise OSError
