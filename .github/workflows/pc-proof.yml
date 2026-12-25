@@ -1,0 +1,40 @@
+# Fork-only proof, never sent upstream. scripts/fork_proof.py --kit py fills the @...@ and pushes this file alone to a new
+# branch of our fork, beside proof_kit.py (its docstring says what each part checks).
+name: pc-proof
+on:
+  push:
+    branches: ["pc/respuestas-35-ET1-b312"]
+permissions:
+  contents: read
+env:
+  KIT: py
+  BASE: "57b553d54ba1aae7624140a2a32b3c732a5474dc"
+  RED: "b60715d7c86734c7a205f3a12d7fce4e6d74ca4d"
+  GREEN: "12d1387fb09a3b4bfe452a325a5d5ab45b7f2062"
+  REVERT: "faf3cbded3d1af28f18f81896e388a65c0f94cf4"
+  MUTATION: ""
+  SETUP: "pip install -q uv && uv export -q --frozen --all-extras --no-hashes --no-emit-project -o /tmp/req.txt && uv pip install -q --system -r /tmp/req.txt && uv pip install -q --system --no-deps -e ."
+  RUNNER: "python -m pytest"
+  TEST: "tests/unit/_statistics/test_error_tracker.py"
+  REASON: "Upstream API is down"
+  REPEAT: "10"
+  SUITE: "pip install -q uv && uv run poe install-dev && uv run poe lint && uv run poe type-check && uv run pytest tests/unit/_statistics"
+  CASES: ""
+jobs:
+  proof:
+    name: ${{ matrix.part }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        part: ["alone", "suite-red", "suite-green"]
+    steps:
+      - uses: actions/checkout@v7
+        with: {path: kit, persist-credentials: false}
+      - uses: actions/checkout@v7
+        with: {path: src, ref: "12d1387fb09a3b4bfe452a325a5d5ab45b7f2062", fetch-depth: 0, persist-credentials: false}
+      - uses: actions/setup-python@v6
+        with: {python-version: "3.12"}
+      - run: /usr/bin/python3 -X utf8 "$GITHUB_WORKSPACE/kit/proof_kit.py" "${{ matrix.part }}"
+        working-directory: src
