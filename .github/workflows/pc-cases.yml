@@ -1,0 +1,33 @@
+# Fork-only probe, never sent upstream: one line per case, for each commit.
+name: pc-cases
+on:
+  push:
+    branches: ["pc/respuestas-35-ET1-cases1"]
+permissions:
+  contents: read
+jobs:
+  cases:
+    name: ${{ matrix.leg.name }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        leg: [{"name": "master", "sha": "ad088b73263efcb80a69fba5aa98dc23c4c9ede1"}, {"name": "live", "sha": "57b553d54ba1aae7624140a2a32b3c732a5474dc"}]
+    steps:
+      - uses: actions/checkout@v7
+        with: {path: kit, persist-credentials: false}
+      - uses: actions/checkout@v7
+        with: {path: src, ref: "${{ matrix.leg.sha }}", persist-credentials: false}
+      - uses: actions/setup-python@v6
+        with: {python-version: "3.14"}
+      - working-directory: src
+        run: |
+          pip install -q uv
+          uv export -q --frozen --all-extras --no-hashes --no-emit-project -o /tmp/req.txt
+          uv pip install -q --system -r /tmp/req.txt
+          uv pip install -q --system --no-deps -e .
+          uv pip install -q --system aiohttp paramiko requests
+          uv pip list --system 2>/dev/null | grep -iE "^(aiohttp|paramiko|requests|urllib3|curl.cffi|pydantic) "
+          git rev-parse HEAD
+          python ../kit/cases.py
