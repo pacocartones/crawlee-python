@@ -1,0 +1,33 @@
+# Fork-only proof, never sent upstream: the tests of the tracker on each commit, ten times.
+name: pc-mutants
+on:
+  push:
+    branches: ["pc/respuestas-35-ET1-mutants"]
+permissions:
+  contents: read
+jobs:
+  tests:
+    name: ${{ matrix.leg.name }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        leg: [{"name": "green", "sha": "67235ca2a0c48796d428bd85c9951d1dba37b08e"}, {"name": "m-noguard", "sha": "3ae02c5ddd79becddbc780e5abb7b34ff9c7815b"}, {"name": "m-str", "sha": "83d2598ec2f23c26dc5af846235e958ef0509864"}, {"name": "m-unicode", "sha": "8c117e8b0aad21b6e6fe0996088dd95395a49a4b"}, {"name": "m-noenc", "sha": "f007d1c77c7e6b66ed3fdfe971c7944752349c6e"}, {"name": "m-notrans", "sha": "95f366b1d011c29fc2763d59a1f5438189824a35"}, {"name": "m-nodec", "sha": "085dc4db053e53078831c7c5aa5e232f21a42765"}, {"name": "m-nostr", "sha": "acaf928b1774689feab445272f988711215f9ede"}, {"name": "master", "sha": "ad088b73263efcb80a69fba5aa98dc23c4c9ede1"}]
+    steps:
+      - uses: actions/checkout@v7
+        with: {path: src, fetch-depth: 0, persist-credentials: false, ref: "${{ matrix.leg.sha }}"}
+      - uses: actions/setup-python@v6
+        with: {python-version: "3.14"}
+      - working-directory: src
+        run: |
+          pip install -q uv
+          uv export -q --frozen --all-extras --no-hashes --no-emit-project -o /tmp/req.txt
+          uv pip install -q --system -r /tmp/req.txt
+          uv pip install -q --system --no-deps -e .
+          git rev-parse HEAD
+          git show 67235ca2a0c48796d428bd85c9951d1dba37b08e:tests/unit/_statistics/test_error_tracker.py > tests/unit/_statistics/test_error_tracker.py
+          failed=0
+          for i in 1 2 3 4 5 6 7 8 9 10; do python -m pytest -q -p no:cacheprovider tests/unit/_statistics/test_error_tracker.py > /tmp/out 2>&1 || failed=$((failed+1)); done
+          grep -E "^(FAILED|ERROR)|passed|failed" /tmp/out
+          echo "RUNS FAILED: $failed of 10"
