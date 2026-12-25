@@ -2,7 +2,7 @@
 name: pc-cases
 on:
   push:
-    branches: ["pc/r176-ET1-cases"]
+    branches: ["pc/r176-ET1-cases2"]
 permissions:
   contents: read
 jobs:
@@ -16,9 +16,17 @@ jobs:
         leg:
           - {name: master, sha: ad088b73263efcb80a69fba5aa98dc23c4c9ede1}
           - {name: live, sha: 57b553d54ba1aae7624140a2a32b3c732a5474dc}
-          - {name: fix, sha: 12d1387fb09a3b4bfe452a325a5d5ab45b7f2062}
-          - {name: textargs, sha: 12d1387fb09a3b4bfe452a325a5d5ab45b7f2062}
-          - {name: number, sha: 12d1387fb09a3b4bfe452a325a5d5ab45b7f2062}
+          - {name: old, sha: 12d1387fb09a3b4bfe452a325a5d5ab45b7f2062}
+          - {name: green, sha: 5c492e2358b50fb3996ed3bcb2782a46eeec215c}
+          - {name: m-master, sha: 5c492e2358b50fb3996ed3bcb2782a46eeec215c}
+          - {name: m-noint, sha: 5c492e2358b50fb3996ed3bcb2782a46eeec215c}
+          - {name: m-nonone, sha: 5c492e2358b50fb3996ed3bcb2782a46eeec215c}
+          - {name: m-nonumber, sha: 5c492e2358b50fb3996ed3bcb2782a46eeec215c}
+          - {name: m-str, sha: 5c492e2358b50fb3996ed3bcb2782a46eeec215c}
+          - {name: m-unicode, sha: 5c492e2358b50fb3996ed3bcb2782a46eeec215c}
+          - {name: m-nodec, sha: 5c492e2358b50fb3996ed3bcb2782a46eeec215c}
+          - {name: m-noenc, sha: 5c492e2358b50fb3996ed3bcb2782a46eeec215c}
+          - {name: m-notrans, sha: 5c492e2358b50fb3996ed3bcb2782a46eeec215c}
     steps:
       - uses: actions/checkout@v7
         with: {path: kit, persist-credentials: false}
@@ -32,8 +40,15 @@ jobs:
           uv export -q --frozen --all-extras --no-hashes --no-emit-project -o /tmp/req.txt
           uv pip install -q --system -r /tmp/req.txt
           uv pip install -q --system --no-deps -e .
-          uv pip install -q --system aiohttp
+          uv pip install -q --system aiohttp paramiko requests
           git rev-parse HEAD
           python ../kit/patch.py "${{ matrix.leg.name }}"
           git diff
-          python ../kit/cases.py
+          git hash-object src/crawlee/statistics/_error_tracker.py
+          case "${{ matrix.leg.name }}" in
+            m-*) failed=0
+                 for i in 1 2 3 4 5 6 7 8 9 10; do python -m pytest -q -p no:cacheprovider tests/unit/_statistics/test_error_tracker.py > /tmp/out 2>&1 || failed=$((failed+1)); done
+                 grep -E "^(FAILED|ERROR)|passed|failed" /tmp/out
+                 echo "RUNS FAILED: $failed of 10" ;;
+            *) python ../kit/cases35.py; python ../kit/cases.py ;;
+          esac
